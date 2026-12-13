@@ -296,6 +296,18 @@ describe("public client uploads",()=>{
       if(!address||typeof address==="string")throw new Error("Could not read the test server address.");
       const baseUrl=`http://127.0.0.1:${address.port}`;
 
+      const mcpResponse=await fetch(`${baseUrl}/mcp/upload-test-mcp-token`,{
+        method:"POST",
+        headers:{accept:"application/json, text/event-stream","content-type":"application/json"},
+        body:JSON.stringify({
+          jsonrpc:"2.0",
+          id:1,
+          method:"initialize",
+          params:{protocolVersion:"2025-03-26",capabilities:{},clientInfo:{name:"csrf-regression-test",version:"1.0.0"}}
+        })
+      });
+      expect(mcpResponse.status).toBe(200);
+
       const form=new FormData();
       form.set("document_id",String(documentId));
       form.append("files",new Blob([Buffer.from("%PDF-1.4\\nPaperchase upload test\\n")],{type:"application/pdf"}),"payment-proof.pdf");

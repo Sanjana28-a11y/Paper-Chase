@@ -44,7 +44,7 @@ app.use(session({
 }));
 app.use((req:any,res:any,next:any)=>{if(!req.session.csrf)req.session.csrf=crypto.randomBytes(24).toString("hex");const offsetRow=db.prepare("SELECT value FROM settings WHERE key='clock_offset_days'").get() as {value:string}|undefined;const simDate=todayString(db);res.locals={csrf:req.session.csrf,baseUrl:process.env.APP_BASE_URL||"http://localhost:3000",user:req.session.user||null,path:req.path,clockOffset:Number(offsetRow?.value||0),simDate,simDateLabel:formatDate(simDate)};next();});
 function csrf(req:any,res:any,next:any){
-  if(req.method==="GET"||/^\/u\/[^/]+(?:\/|$)/.test(req.path))return next();
+  if(req.method==="GET"||/^\/u\/[^/]+(?:\/|$)/.test(req.path)||/^\/mcp\/[^/]+$/.test(req.path))return next();
   if(req.body?.csrf!==req.session.csrf)return res.status(403).send("Invalid CSRF token");
   next();
 }
