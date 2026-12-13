@@ -1,0 +1,24 @@
+<%- include('partials/header', {pageTitle: 'Activity | Paperchase'}) %>
+<header class="page-heading">
+  <div><h1>Activity</h1><p>Updates across your document collections.</p></div>
+</header>
+<section class="card activity-page-card" aria-label="Recent activity">
+  <form class="activity-filters" method="get" action="/activity">
+    <label class="field">Event type
+      <select name="type">
+        <option value="">All event types</option>
+        <% types.forEach(item=>{ %><option value="<%= item.type %>" <%= filters.type===item.type?"selected":"" %>><%= item.type.replaceAll("_"," ") %></option><% }) %>
+      </select>
+    </label>
+    <label class="field">Request
+      <select name="request">
+        <option value="">All requests</option>
+        <% requests.forEach(item=>{ %><option value="<%= item.id %>" <%= filters.request===item.id?"selected":"" %>><%= item.title %></option><% }) %>
+      </select>
+    </label>
+    <button class="btn btn-secondary" type="submit">Apply filters</button>
+  </form>
+  <p class="activity-result-count">Showing <%= activityPage.total?((activityPage.page-1)*activityPage.pageSize+1):0 %>-<%= Math.min(activityPage.page*activityPage.pageSize,activityPage.total) %> of <%= activityPage.total %></p>
+  <%- include('partials/activity-content',{activityPage,pagerMode:'numbered',activityUrl,pageNumbers,requestActivity:false}) %>
+</section>
+<%- include('partials/footer') %>

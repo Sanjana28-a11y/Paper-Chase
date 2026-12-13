@@ -1,0 +1,34 @@
+<%- include('partials/header', {pageTitle: 'Settings | Paperchase'}) %>
+<header class="page-heading">
+  <div><h1>Settings</h1><p>Manage your firm details and demo tools.</p></div>
+</header>
+<div class="settings-grid">
+  <section class="card settings-card">
+    <div class="settings-card-heading"><span class="settings-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 20h17M5 20V8l7-4 7 4v12M9 10h.01M15 10h.01M9 14h.01M15 14h.01"/></svg></span><div><h2>Firm details</h2></div></div>
+    <form method="post" action="/settings" class="settings-form">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <label class="field">Firm name<input name="name" value="<%= firm.name %>" autocomplete="organization" required></label>
+      <label class="field">Reply-to and escalation email<input name="reply_to_email" type="email" value="<%= firm.reply_to_email||'' %>" autocomplete="email" required><span class="helper-text">Used as the destination for firm escalations and shown in generated email text.</span></label>
+      <button class="btn" type="submit">Save firm details</button>
+    </form>
+  </section>
+  <section class="card settings-card">
+    <div class="settings-card-heading"><span class="settings-icon settings-icon--blue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5h16v13H4z"/><path d="m4.5 6 7.5 6 7.5-6"/></svg></span><div><h2>Email delivery</h2></div></div>
+    <p>To send real email, configure <code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code> in the app host’s environment, then restart the app.</p>
+    <div class="info-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p>When no Resend key is configured, messages are saved to <a href="/outbox">Outbox</a> for review. The From address is configured by the app administrator, not on this page.</p></div>
+    <a class="btn btn-secondary" href="/outbox">Open outbox</a>
+  </section>
+  <section class="card settings-card demo-settings">
+    <div class="settings-card-heading"><span class="settings-icon settings-icon--amber" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg></span><div><h2>Demo time travel</h2></div><span class="badge warning">For demos</span></div>
+    <p>Move the simulated app date forward and run the reminder scheduler once. This does not change your computer’s clock.</p>
+    <% if(clockOffset){ %><p class="demo-date-current">Currently showing <strong><%= simDateLabel %></strong>.</p><% } %>
+    <form method="post" action="/settings/time-travel" class="time-travel-actions">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <button class="btn btn-secondary" name="delta" value="1">+1 day</button>
+      <button class="btn btn-secondary" name="delta" value="3">+3 days</button>
+      <button class="btn btn-secondary" name="delta" value="7">+7 days</button>
+      <button class="btn btn-ghost" name="delta" value="reset">Reset demo date</button>
+    </form>
+  </section>
+</div>
+<%- include('partials/footer') %>

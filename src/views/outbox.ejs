@@ -1,0 +1,44 @@
+<%- include('partials/header', {pageTitle: 'Outbox | Paperchase'}) %>
+<header class="page-heading">
+  <div><h1>Outbox</h1><p>Review reminders and updates queued for clients and your firm.</p></div>
+  <span class="badge neutral"><%= emails.length %> <%= emails.length===1?"message":"messages" %></span>
+</header>
+<% if(!emails.length){ %>
+  <div class="empty-state outbox-empty">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4z"/><path d="m4.5 6 7.5 6 7.5-6"/></svg>
+    <h2>Your outbox is empty</h2>
+    <p>Messages will appear here when a reminder is due or you send one manually.</p>
+    <a class="btn btn-secondary" href="/">View active requests</a>
+  </div>
+<% } else { %>
+  <div class="table-wrap">
+    <table class="data-table outbox-table">
+      <thead><tr><th scope="col">Recipient</th><th scope="col">Subject</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col"><span class="sr-only">Open message</span></th></tr></thead>
+      <tbody>
+        <% emails.forEach(e=>{ %>
+          <tr class="outbox-row" tabindex="0" aria-label="View email to <%= e.to_email %>: <%= e.subject %>" data-email-row data-email-to="<%= e.to_email %>" data-email-subject="<%= e.subject %>" data-email-status="<%= e.status %>" data-email-created="<%= e.created_at %>" data-email-created-label="<%= formatDateTime(e.created_at) %>" data-email-body="<%= encodeURIComponent(e.body) %>">
+            <td><strong><%= e.to_email %></strong></td>
+            <td><span class="outbox-subject"><%= e.subject %></span><span class="table-subtext outbox-snippet"><%= e.body.substring(0,100) %><%= e.body.length>100?"…":"" %></span></td>
+            <td><span class="badge <%= e.status==="sent"?"success":e.status==="failed"?"danger":"warning" %>"><%= e.status %></span></td>
+            <td><time class="relative-time" datetime="<%= e.created_at %>" title="<%= formatDateTime(e.created_at) %>"><%= relativeTime(e.created_at) %></time></td>
+            <td><button class="btn btn-secondary btn-sm" type="button" data-open-email>View email</button></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
+<dialog id="outbox-dialog" aria-labelledby="outbox-dialog-title">
+  <div class="dialog-content">
+    <div class="dialog-heading"><div><h2 id="outbox-dialog-title">Email</h2></div><button class="btn btn-ghost btn-icon" type="button" aria-label="Close email" data-close-dialog><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="mail-header">
+      <p><span>To</span><strong data-email-to-output></strong></p>
+      <p><span>Subject</span><strong data-email-subject-output></strong></p>
+      <p><span>Status</span><span class="badge" data-email-status-output></span></p>
+      <p><span>Created</span><time data-email-created-output></time></p>
+    </div>
+    <pre class="mail-body" data-email-body-output></pre>
+    <div class="dialog-actions"><button class="btn btn-secondary" type="button" data-close-dialog>Close</button></div>
+  </div>
+</dialog>
+<%- include('partials/footer') %>

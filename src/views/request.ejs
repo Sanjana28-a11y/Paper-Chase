@@ -1,0 +1,378 @@
+<%- include('partials/header', {pageTitle: request.title + " | Paperchase"}) %>
+<%
+  const completeCount = clients.filter(client => client.status === "complete").length;
+  const missingDocumentCount = clients.reduce((sum, client) =>
+    sum + client.documentStatuses.filter(item => !item.submission || item.submission.review_status !== "accepted").length, 0);
+  const escalatedCount = clients.filter(client => !!client.escalated_at).length;
+  const overdueCount = clients.filter(client => client.status === "overdue").length;
+  const needsAttention = request.status === "active" && (escalatedCount > 0 || overdueCount > 0);
+  const initialEmail = schedule.find(item => item.kind === "initial_request") || {
+    subject: "Documents needed by {{due_date}}",
+    body: "Hi {{client_name}},\n\nPlease upload the documents requested by {{due_date}}:\n\n{{missing_list}}\n\nSecure upload link: {{upload_link}}\n\nThank you,\n{{firm_name}}"
+  };
+  const reminderSteps = schedule.filter(item => item.kind !== "initial_request");
+%>
+<header class="request-page-header">
+  <div class="request-title-wrap">
+    <a class="back-link" href="/requests">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 18-6-6 6-6M8 12h12"/></svg>
+      All requests
+    </a>
+    <div class="request-title-row">
+      <div>
+        <h1><%= request.title %></h1>
+      </div>
+      <% if(needsAttention){ %><span class="badge <%= overdueCount>0?"danger":"warning" %>">Needs attention</span>
+      <% } else { %><span class="badge <%= request.status==="completed"?"complete":request.status %>"><%= request.status %></span><% } %>
+    </div>
+    <div class="request-due-line">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M7.5 3.5v3M16.5 3.5v3M4 9h16"/></svg>
+      <span>Due <strong><time datetime="<%= request.due_date %>"><%= formatDate(request.due_date) %></time></strong></span>
+      <span class="badge <%= daysLeft<3?"danger":daysLeft<8?"warning":"info" %>"><%= daysLeft<0?`${Math.abs(daysLeft)} days overdue`:daysLeft===0?"Due today":`${daysLeft} days left` %></span>
+    </div>
+  </div>
+  <div class="request-header-actions">
+    <% if(request.status==="draft"){ %>
+      <form method="post" action="/requests/<%= request.id %>/status">
+        <input type="hidden" name="csrf" value="<%= csrf %>">
+        <input type="hidden" name="status" value="active">
+        <button class="btn" type="submit">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>
+          Activate &amp; start chasing
+        </button>
+      </form>
+    <% } %>
+    <button class="btn btn-secondary" type="button" data-open-dialog="#request-details-dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+      Edit details
+    </button>
+    <% if(request.status==="active" || request.status==="draft"){ %>
+      <details class="action-menu">
+        <summary class="btn btn-secondary btn-icon" aria-label="More request actions">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+        </summary>
+        <div class="action-menu-panel">
+          <form method="post" action="/requests/<%= request.id %>/status">
+            <input type="hidden" name="csrf" value="<%= csrf %>">
+            <input type="hidden" name="status" value="cancelled">
+            <button type="submit" class="menu-danger">Cancel request</button>
+          </form>
+        </div>
+      </details>
+    <% } %>
+  </div>
+</header>
+
+<% if(request.status==="draft"){ %>
+  <aside class="draft-banner" role="note">
+    <span class="draft-banner-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></span>
+    <div><strong>Review before you activate</strong><p>Check the clients, documents, due date, and reminder schedule before collection begins.</p></div>
+  </aside>
+<% } %>
+
+<section class="request-summary" aria-label="Request summary">
+  <div><span>Clients</span><strong><%= clients.length %></strong></div>
+  <div><span>Complete</span><strong><%= completeCount %></strong></div>
+  <div><span>Documents outstanding</span><strong><%= missingDocumentCount %></strong></div>
+  <div><span>Escalated</span><strong><%= escalatedCount %></strong></div>
+</section>
+
+<div class="request-tabs" role="tablist" aria-label="Request sections">
+  <button type="button" role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true" tabindex="0" data-tab="overview">Overview</button>
+  <button type="button" role="tab" id="tab-clients" aria-controls="panel-clients" aria-selected="false" tabindex="-1" data-tab="clients">Clients <span class="tab-count"><%= clients.length %></span></button>
+  <button type="button" role="tab" id="tab-documents" aria-controls="panel-documents" aria-selected="false" tabindex="-1" data-tab="documents">Documents <span class="tab-count"><%= documents.length %></span></button>
+  <button type="button" role="tab" id="tab-schedule" aria-controls="panel-schedule" aria-selected="false" tabindex="-1" data-tab="schedule">Schedule <span class="tab-count"><%= schedule.length %></span></button>
+  <button type="button" role="tab" id="tab-activity" aria-controls="panel-activity" aria-selected="false" tabindex="-1" data-tab="activity">Activity</button>
+</div>
+
+<section id="panel-overview" class="tab-panel" role="tabpanel" aria-labelledby="tab-overview" tabindex="0" data-panel="overview">
+  <div class="section-heading section-heading--compact">
+    <div><h2>Collection matrix</h2></div>
+    <span class="muted text-sm"><%= completeCount %> of <%= clients.length %> clients complete</span>
+  </div>
+  <div class="matrix-toolbar">
+    <label class="search-field" for="client-search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4 4"/></svg>
+      <input id="client-search" type="search" placeholder="Search clients" autocomplete="off">
+    </label>
+    <label class="filter-field" for="matrix-filter">Show
+      <select id="matrix-filter">
+        <option value="all">All clients</option>
+        <option value="missing">Missing documents</option>
+        <option value="complete">Complete</option>
+        <option value="escalated">Escalated</option>
+      </select>
+    </label>
+  </div>
+  <% if(!clients.length || !documents.length){ %>
+    <div class="empty-state">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M9 5v14"/></svg>
+      <h3><%= !clients.length?"No clients added yet":"No documents in this request" %></h3>
+      <p>Add clients and requested documents to start tracking collection progress.</p>
+      <button class="btn" type="button" data-select-tab="<%= !clients.length?"clients":"documents" %>">Go to <%= !clients.length?"Clients":"Documents" %></button>
+    </div>
+  <% } else { %>
+    <div class="table-wrap matrix-scroll">
+      <table class="matrix-table">
+        <thead><tr><th class="sticky-client-column" scope="col">Client</th><% documents.forEach(d=>{ %><th scope="col" title="<%= d.name %>"><span class="document-column-title"><%= d.name %></span></th><% }) %></tr></thead>
+        <tbody>
+          <% clients.forEach(c=>{ const pendingCount=c.documentStatuses.filter(ds=>!ds.submission || ds.submission.review_status!=="accepted").length; %>
+            <tr data-client-row data-client-name="<%= c.name.toLowerCase() %>" data-status="<%= c.status %>" data-missing="<%= pendingCount>0?"true":"false" %>" data-escalated="<%= c.escalated_at?"true":"false" %>">
+              <th class="sticky-client-column client-matrix-name" scope="row">
+                <strong><%= c.name %></strong><a href="mailto:<%= c.email %>"><%= c.email %></a>
+                <span class="badge <%= c.status==="complete"?"complete":c.status %>"><%= c.status %></span>
+                <% if(c.escalated_at){ %><span class="badge escalated">Escalated</span><% } %>
+              </th>
+              <% c.documentStatuses.forEach(ds=>{ const docStatus=ds.submission?ds.submission.review_status:"missing"; %>
+                <td>
+                  <% if(ds.submission){ %>
+                    <button class="matrix-cell status--<%= docStatus %>" type="button" aria-label="<%= c.name %>, <%= ds.name %>: <%= docStatus %>. Open submission details." title="<%= ds.name %>: <%= docStatus %>" data-submission-id="<%= ds.submission.id %>" data-client-name="<%= c.name %>" data-document-name="<%= ds.name %>" data-file-name="<%= ds.submission.filename %>" data-review-status="<%= docStatus %>" data-download-url="/download/<%= ds.submission.id %>">
+                      <% if(docStatus==="accepted"){ %><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg><% } else if(docStatus==="rejected"){ %><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg><% } else { %><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 1.5"/></svg><% } %>
+                      <span class="sr-only"><%= docStatus %></span>
+                    </button>
+                  <% } else { %>
+                    <span class="matrix-cell status--missing" title="<%= ds.name %>: missing" aria-label="<%= c.name %>, <%= ds.name %>: missing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12h10"/></svg><span class="sr-only">Missing</span></span>
+                  <% } %>
+                </td>
+              <% }) %>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+      <p class="table-hint">Select a submitted document to review or download it.</p>
+    </div>
+    <p class="empty-state empty-state--compact" id="matrix-no-results" hidden>No clients match these filters.</p>
+  <% } %>
+</section>
+
+<section id="panel-clients" class="tab-panel" role="tabpanel" aria-labelledby="tab-clients" tabindex="0" data-panel="clients" hidden>
+  <div class="section-heading section-heading--compact">
+    <div><h2>Clients</h2></div>
+    <details class="inline-form-toggle">
+      <summary class="btn btn-secondary">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Add client
+      </summary>
+      <form method="post" action="/requests/<%= request.id %>/clients" class="inline-form">
+        <input type="hidden" name="csrf" value="<%= csrf %>">
+        <label class="field">Name<input name="name" autocomplete="name" required></label>
+        <label class="field">Email<input name="email" type="email" autocomplete="email" required></label>
+        <label class="field">Phone<input name="phone" autocomplete="tel"></label>
+        <label class="field">Company<input name="company" autocomplete="organization"></label>
+        <% if(request.status==="active"){ %><label class="field">First email<select name="send_first_email"><option value="yes">Send first email now</option><option value="no">Add without emailing</option></select></label><% } %>
+        <button class="btn" type="submit">Add client</button>
+      </form>
+    </details>
+  </div>
+  <% if(!clients.length){ %>
+    <div class="empty-state"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M17 14a5 5 0 0 1 3.5 4.8"/></svg><h3>No clients yet</h3><p>Add a client to include them in this collection request.</p></div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th scope="col">Client</th><th scope="col">Status</th><th scope="col">Documents accepted</th><th scope="col">Last reminded</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+          <% clients.forEach(c=>{ const acceptedCount=c.documentStatuses.filter(ds=>ds.submission && ds.submission.review_status==="accepted").length; %>
+            <tr>
+              <td><strong><%= c.name %></strong><a class="table-subtext" href="mailto:<%= c.email %>"><%= c.email %></a></td>
+              <td><span class="badge <%= c.status==="complete"?"complete":c.status %>"><%= c.status %></span><% if(c.escalated_at){ %> <span class="badge escalated">Escalated</span><% } %></td>
+              <td><span class="client-progress-count"><%= acceptedCount %> / <%= documents.length %></span><div class="mini-progress"><span data-progress="<%= documents.length?Math.round(acceptedCount/documents.length*100):0 %>"></span></div></td>
+              <td><% if(c.last_reminded_at){ %><time class="relative-time" datetime="<%= c.last_reminded_at %>" title="<%= formatDateTime(c.last_reminded_at) %>"><%= relativeTime(c.last_reminded_at) %></time><% } else { %><span class="muted">Never</span><% } %></td>
+              <td class="table-actions">
+                <details class="action-menu">
+                  <summary class="btn btn-secondary btn-sm">Actions</summary>
+                  <div class="action-menu-panel">
+                    <button type="button" class="menu-item" data-copy="<%= base %>/u/<%= c.upload_token %>" data-copy-message="Upload link copied">Copy upload link</button>
+                    <form method="post" action="/requests/<%= request.id %>/clients/<%= c.id %>/nudge"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="menu-item" type="submit">Send reminder</button></form>
+                    <form method="post" action="/requests/<%= request.id %>/clients/<%= c.id %>/complete"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="menu-item" type="submit">Mark complete</button></form>
+                    <form method="post" action="/requests/<%= request.id %>/clients/<%= c.id %>/remove"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="menu-danger" type="submit" data-confirm="Remove this client from the request? Uploaded files and history will be kept.">Remove from request</button></form>
+                  </div>
+                </details>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+  <% if(removedClients && removedClients.length){ %>
+    <details class="removed-client-history">
+      <summary>Removed clients (history kept) · <%= removedClients.length %></summary>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Client</th><th>Removed</th><th>Uploaded files</th></tr></thead><tbody>
+        <% removedClients.forEach(client=>{ %><tr><td><strong><%= client.name %></strong><a class="table-subtext" href="mailto:<%= client.email %>"><%= client.email %></a></td><td><time><%= formatDateTime(client.removed_at) %></time></td><td><% if(client.submissions.length){ client.submissions.forEach(file=>{ %><a class="history-file-link" href="/download/<%= file.id %>"><%= file.document_name %> · <%= file.filename %></a><% }) } else { %><span class="muted">No uploads</span><% } %></td></tr><% }) %>
+      </tbody></table></div>
+    </details>
+  <% } %>
+</section>
+
+<section id="panel-documents" class="tab-panel" role="tabpanel" aria-labelledby="tab-documents" tabindex="0" data-panel="documents" hidden>
+  <div class="section-heading section-heading--compact">
+    <div><h2>Documents</h2></div>
+  </div>
+  <form method="post" action="/requests/<%= request.id %>/documents" class="add-document-form">
+    <input type="hidden" name="csrf" value="<%= csrf %>">
+    <label class="field">Document name<input name="name" placeholder="e.g. Bank statement" required></label>
+    <label class="field">Description <span class="optional-label">Optional</span><input name="description" placeholder="Add a short note for clients"></label>
+    <label class="field">Requirement
+      <select name="required" required><option value="on">Required</option><option value="off">Optional</option></select>
+    </label>
+    <label class="field"><span>Notify clients</span><span class="checkbox-field"><input type="checkbox" name="notify_complete" value="yes"> Email clients who already completed</span></label>
+    <button class="btn" type="submit">Add document</button>
+  </form>
+  <% if(!documents.length){ %>
+    <div class="empty-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4"/></svg><h3>No documents requested</h3><p>Add a document so clients know what to upload.</p></div>
+  <% } else { %>
+    <ul class="document-list">
+      <% documents.forEach((d,index)=>{ %>
+        <li class="document-list-item">
+          <span class="document-order"><%= index+1 %></span>
+          <span class="document-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4M9 12h6M9 16h6"/></svg></span>
+          <form class="document-edit-form" method="post" action="/requests/<%= request.id %>/documents/<%= d.id %>/update">
+            <input type="hidden" name="csrf" value="<%= csrf %>">
+            <label class="field">Name<input name="name" value="<%= d.name %>" required maxlength="160" aria-label="Document name"></label>
+            <label class="field">Client help text<input name="description" value="<%= d.description||'' %>" maxlength="500" aria-label="Client help text"></label>
+            <label class="field">Requirement<select name="required"><option value="on" <%= d.required?"selected":"" %>>Required</option><option value="off" <%= d.required?"":"selected" %>>Optional</option></select></label>
+            <button class="btn btn-secondary btn-sm" type="submit">Save</button>
+          </form>
+          <div class="document-list-actions">
+            <form method="post" action="/requests/<%= request.id %>/documents/<%= d.id %>/move"><input type="hidden" name="csrf" value="<%= csrf %>"><input type="hidden" name="direction" value="up"><button class="btn btn-ghost btn-icon" type="submit" aria-label="Move <%= d.name %> up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button></form>
+            <form method="post" action="/requests/<%= request.id %>/documents/<%= d.id %>/move"><input type="hidden" name="csrf" value="<%= csrf %>"><input type="hidden" name="direction" value="down"><button class="btn btn-ghost btn-icon" type="submit" aria-label="Move <%= d.name %> down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 10 6 6 6-6"/></svg></button></form>
+            <form method="post" action="/requests/<%= request.id %>/documents/<%= d.id %>/delete"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="btn btn-ghost btn-sm" type="submit" data-confirm="Delete this document? Documents with uploaded files cannot be removed.">Remove</button></form>
+          </div>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+  <p class="helper-text documents-edit-note">If clients have uploaded a file for a document, make it optional instead of removing it to keep the submission history.</p>
+</section>
+
+<section id="panel-schedule" class="tab-panel" role="tabpanel" aria-labelledby="tab-schedule" tabindex="0" data-panel="schedule" hidden>
+  <div class="section-heading section-heading--compact">
+    <div><h2>Email and reminder schedule</h2><p class="muted text-sm">Edit the first email and every follow-up here.</p></div>
+  </div>
+  <section class="card initial-email-card">
+    <div class="section-heading section-heading--compact"><div><h3>First email</h3><p class="muted">Sent to each client when the request starts.</p></div></div>
+    <form method="post" action="/requests/<%= request.id %>/initial-email" class="initial-email-form" data-live-preview>
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <label class="field">Subject<input name="subject" value="<%= initialEmail.subject %>" maxlength="300" required></label>
+      <div class="placeholder-guide"><span class="helper-text">Insert a placeholder:</span>
+        <% ["{{client_name}}","{{firm_name}}","{{due_date}}","{{days_left}}","{{missing_list}}","{{upload_link}}"].forEach(value=>{ %><button type="button" class="placeholder-chip" data-insert-placeholder="<%= value %>"><%= value %></button><% }) %>
+      </div>
+      <label class="field">Message<textarea name="body" rows="6" maxlength="10000" required><%= initialEmail.body %></textarea></label>
+      <div class="message-actions">
+        <label class="field">Preview for<select data-preview-client><% clients.forEach(client=>{ %><option value="<%= client.id %>"><%= client.name %> · <%= client.email %></option><% }) %></select></label>
+        <button class="btn btn-secondary" type="button" data-preview-email>Preview email</button>
+        <button class="btn btn-secondary" type="submit" formaction="/requests/<%= request.id %>/test-email">Send test email to me</button>
+        <button class="btn" type="submit">Save first email</button>
+      </div>
+    </form>
+  </section>
+  <div class="placeholder-guide">
+    <span class="helper-text">Select a placeholder to insert it in the message:</span>
+    <% ["{{client_name}}","{{firm_name}}","{{due_date}}","{{days_left}}","{{missing_list}}","{{upload_link}}"].forEach(value=>{ %><button type="button" class="placeholder-chip" data-insert-placeholder="<%= value %>"><%= value %></button><% }) %>
+  </div>
+  <% if(!reminderSteps.length){ %>
+    <div class="empty-state empty-state--compact"><h3>No follow-up steps yet</h3><p>Add a reminder or escalation step below.</p></div>
+  <% } else { %>
+    <div class="schedule-timeline">
+      <% reminderSteps.forEach(s=>{ const fireDate=calculateFireDate(request.due_date,request.activated_at,s.anchor||"due_date",Number(s.offset_days_from_due)); %>
+        <article class="schedule-step">
+          <span class="timeline-dot" aria-hidden="true"></span>
+          <div class="schedule-step-card">
+            <div class="schedule-step-heading">
+              <div><span class="badge <%= s.kind==="escalate_to_firm"?"danger":s.kind==="final_notice"?"warning":"info" %>"><%= s.kind.replaceAll("_"," ") %></span><time class="schedule-fire-date"><%= fireDate?formatDate(fireDate):"after activation date is set" %></time><% if(s.repeat_every_days){ %><span class="badge neutral">Repeats every <%= s.repeat_every_days %> days</span><% } %></div>
+              <button type="button" class="btn btn-secondary btn-sm" data-preview-subject="<%= encodeURIComponent(s.subject) %>" data-preview-body="<%= encodeURIComponent(s.body) %>">Preview email</button>
+            </div>
+            <form method="post" action="/requests/<%= request.id %>/schedule/<%= s.id %>/update" class="schedule-form">
+              <input type="hidden" name="csrf" value="<%= csrf %>">
+              <div class="schedule-fields">
+                <label class="field">Type<select name="kind"><option value="reminder" <%= s.kind==="reminder"?"selected":"" %>>Reminder</option><option value="final_notice" <%= s.kind==="final_notice"?"selected":"" %>>Final notice</option><option value="escalate_to_firm" <%= s.kind==="escalate_to_firm"?"selected":"" %>>Escalate to me</option></select></label>
+                <label class="field">Timing anchor<select name="anchor"><option value="due_date" <%= s.anchor==="activation"?"":"selected" %>>Due date</option><option value="activation" <%= s.anchor==="activation"?"selected":"" %>>Activation</option></select></label>
+                <label class="field">Days from anchor<input name="offset" type="number" min="-365" max="365" value="<%= s.offset_days_from_due %>" required></label>
+                <label class="field">Repeat every <span class="optional-label">Optional</span><span class="repeat-field"><input name="repeat_every_days" type="number" min="1" max="365" value="<%= s.repeat_every_days||'' %>"><span>days</span></span></label>
+                <label class="field schedule-enabled">Step status<select name="enabled" required><option value="on" <%= s.enabled?"selected":"" %>>Enabled</option><option value="off" <%= s.enabled?"":"selected" %>>Disabled</option></select></label>
+              </div>
+              <label class="field">Email subject<input name="subject" value="<%= s.subject %>" required></label>
+              <details class="message-editor" open>
+                <summary>Email message</summary>
+                <label class="field"><span class="sr-only">Email message</span><textarea name="body" rows="5" required><%= s.body %></textarea></label>
+              </details>
+              <div class="schedule-form-footer"><span class="helper-text">Use placeholders to personalize the message.</span><div class="inline-actions"><button class="btn btn-secondary" type="submit">Save step</button></div></div>
+            </form>
+            <form method="post" action="/requests/<%= request.id %>/schedule/<%= s.id %>/delete" class="delete-schedule-form"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="btn btn-ghost btn-sm" type="submit" data-confirm="Remove this schedule step?">Remove step</button></form>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+  <% } %>
+  <details class="card add-schedule-details">
+    <summary class="btn btn-secondary">Add reminder step</summary>
+    <form method="post" action="/requests/<%= request.id %>/schedule/add" class="schedule-form">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <div class="schedule-fields">
+        <label class="field">Type<select name="kind"><option value="reminder">Reminder</option><option value="final_notice">Final notice</option><option value="escalate_to_firm">Escalate to me</option></select></label>
+        <label class="field">Timing anchor<select name="anchor"><option value="due_date">Due date</option><option value="activation">Activation</option></select></label>
+        <label class="field">Days from anchor<input name="offset" type="number" min="-365" max="365" value="-7" required></label>
+        <label class="field">Repeat every <span class="optional-label">Optional</span><span class="repeat-field"><input name="repeat_every_days" type="number" min="1" max="365"><span>days</span></span></label>
+      </div>
+      <label class="field">Subject<input name="subject" value="Reminder: documents needed by {{due_date}}" maxlength="300" required></label>
+      <label class="field">Message<textarea name="body" rows="4" required>Hi {{client_name}},&#10;&#10;Please upload the documents we still need:&#10;{{missing_list}}&#10;&#10;Upload securely: {{upload_link}}&#10;&#10;Thank you,&#10;{{firm_name}}</textarea></label>
+      <label class="field">Status<select name="enabled"><option value="on">Enabled</option><option value="off">Disabled</option></select></label>
+      <button class="btn" type="submit">Add schedule step</button>
+    </form>
+  </details>
+</section>
+
+<section id="panel-activity" class="tab-panel" role="tabpanel" aria-labelledby="tab-activity" tabindex="0" data-panel="activity" hidden>
+  <div class="section-heading section-heading--compact"><div><h2>Activity</h2></div></div>
+  <%- include('partials/activity-content',{activityPage,pagerMode:'numbered',activityUrl,pageNumbers,requestActivity:true,pagerPartialUrl:`/requests/${request.id}/activity/partial`,pageParam:'activityPage'}) %>
+</section>
+
+<dialog id="request-details-dialog" aria-labelledby="request-details-title">
+  <div class="dialog-content">
+    <div class="dialog-heading"><div><h2 id="request-details-title">Edit request</h2></div><button class="btn btn-ghost btn-icon" type="button" aria-label="Close dialog" data-close-dialog><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <form method="post" action="/requests/<%= request.id %>/update">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <label class="field">Request title<input name="title" value="<%= request.title %>" required></label>
+      <label class="field">Description<textarea name="description" rows="3"><%= request.description||"" %></textarea></label>
+      <label class="field">Internal note <span class="optional-label">Only your team can see this</span><textarea name="internal_note" rows="2"><%= request.internal_note||"" %></textarea></label>
+      <label class="field">Due date<input name="due_date" type="date" value="<%= request.due_date %>" required></label>
+      <fieldset class="field wizard-radio-group"><legend>When should sending start?</legend>
+        <label><input type="radio" name="start_mode" value="activate" <%= request.start_mode!=="scheduled"?"checked":"" %>> As soon as activated</label>
+        <label><input type="radio" name="start_mode" value="scheduled" <%= request.start_mode==="scheduled"?"checked":"" %>> On a specific date</label>
+        <input name="start_date" type="date" value="<%= request.start_date||"" %>" aria-label="Scheduled start date">
+      </fieldset>
+      <label class="field">Escalation email addresses<input name="escalation_emails" value="<%= request.escalation_emails||firm.reply_to_email||"" %>" placeholder="you@firm.com, manager@firm.com"></label>
+      <div class="dialog-actions"><button class="btn btn-secondary" type="button" data-close-dialog>Cancel</button><button class="btn" type="submit">Save changes</button></div>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="submission-dialog" class="drawer-dialog" aria-labelledby="submission-title">
+  <div class="dialog-content">
+    <div class="dialog-heading"><div><h2 id="submission-title">Review submission</h2></div><button class="btn btn-ghost btn-icon" type="button" aria-label="Close submission details" data-close-dialog><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="submission-summary">
+      <span class="document-file-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4M9 12h6M9 16h6"/></svg></span>
+      <div><strong data-submission-file></strong><span data-submission-context></span><span class="badge" data-submission-status></span></div>
+    </div>
+    <div class="preview-placeholder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4"/></svg><p>Download the file to review its contents.</p></div>
+    <a class="btn btn-secondary download-submission" href="#" data-submission-download target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>Download document
+    </a>
+    <form id="review-form" method="post" action="">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <input type="hidden" name="request_id" value="<%= request.id %>">
+      <input type="hidden" name="review_status" value="">
+      <label class="field">Rejection reason <span class="optional-label">Required when rejecting</span><textarea name="reject_reason" rows="3" placeholder="Explain what needs to be corrected"></textarea></label>
+      <div class="dialog-actions"><button class="btn btn-danger" type="submit" data-review-status="rejected">Reject</button><button class="btn" type="submit" data-review-status="accepted">Accept document</button></div>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="email-preview-dialog" aria-labelledby="email-preview-title">
+  <div class="dialog-content">
+    <div class="dialog-heading"><div><h2 id="email-preview-title">Email preview</h2></div><button class="btn btn-ghost btn-icon" type="button" aria-label="Close email preview" data-close-dialog><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="email-preview"><p><span>To</span><strong data-preview-to-output>Client Name</strong></p><p><span>Subject</span><strong data-preview-subject-output></strong></p><hr><pre data-preview-body-output></pre></div>
+    <div class="dialog-actions"><button class="btn btn-secondary" type="button" data-close-dialog>Close</button></div>
+  </div>
+</dialog>
+<%- include('partials/footer') %>

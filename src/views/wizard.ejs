@@ -1,0 +1,239 @@
+<%- include('partials/header', {pageTitle: pageTitle || 'New request | Paperchase'}) %>
+<%
+  const values = typeof formValues !== "undefined" ? formValues : (request || {});
+  const wizardErrors = typeof errors === "undefined" ? [] : (Array.isArray(errors) ? errors : [errors]);
+  const documentRows = typeof formDocuments !== "undefined"
+    ? formDocuments
+    : documents.map((item)=>({name:item.name,description:item.description||"",required:item.required?"on":"off"}));
+  if(!documentRows.length) documentRows.push({name:"",description:"",required:"on"});
+  const selectedIds = typeof selectedClientIds !== "undefined"
+    ? selectedClientIds.map(String)
+    : clients.map((item)=>String(item.id));
+  const initialValues = typeof formInitialEmail !== "undefined" ? formInitialEmail : initialEmail;
+  const reminderRows = typeof formSteps !== "undefined" ? formSteps : schedule;
+%>
+<header class="page-heading wizard-page-heading">
+  <div><h1><%= request ? "Build your request" : "New request" %></h1><p>Create a draft collection, then review everything before sending.</p></div>
+  <% if(request){ %><a class="btn btn-secondary" href="/requests/<%= request.id %>">Save and exit</a><% } %>
+</header>
+
+<nav class="wizard-stepper" aria-label="Request setup steps">
+  <% const wizardLabels=["Details","Documents","Clients","Emails and reminders","Review"]; wizardLabels.forEach((label,index)=>{ const number=index+1; %>
+    <a class="wizard-step <%= number===step?'is-current':number<step?'is-complete':'' %>" href="<%= requestId?`/requests/new?request_id=${requestId}&step=${number}`:'#' %>" <%= number===step?'aria-current="step"':'' %>>
+      <span><%= number<step?"✓":number %></span><strong><%= label %></strong>
+    </a>
+  <% }) %>
+</nav>
+
+<% if(wizardErrors.length){ %>
+  <div class="form-alert" role="alert"><div><strong>Check this step</strong><ul><% wizardErrors.forEach((message)=>{ %><li><%= message %></li><% }) %></ul></div></div>
+<% } %>
+
+<% if(step===1){ %>
+  <section class="card wizard-card" aria-labelledby="wizard-details-title">
+    <div class="section-heading"><div><h2 id="wizard-details-title">Step 1: Request details</h2><p class="muted">Set the purpose, deadline, and when the collection should start.</p></div></div>
+    <form method="post" action="/requests/new/details" class="wizard-form" data-wizard-form>
+      <input type="hidden" name="csrf" value="<%= csrf %>"><input type="hidden" name="request_id" value="<%= requestId || '' %>">
+      <label class="field">Request title<input name="title" value="<%= values.title || '' %>" required maxlength="160" placeholder="GST filing: Q3 documents"><span class="helper-text">Use a short name your team and clients will recognize.</span></label>
+      <label class="field">Description <span class="optional-label">Optional</span><textarea name="description" rows="3" maxlength="2000" placeholder="Tell clients what this collection is for."><%= values.description || '' %></textarea></label>
+      <label class="field">Internal note <span class="optional-label">Only your team can see this</span><textarea name="internal_note" rows="2" maxlength="2000" placeholder="Add context for colleagues."><%= values.internal_note || '' %></textarea></label>
+      <div class="wizard-fields-two">
+        <label class="field">Due date<input name="due_date" type="date" min="<%= tomorrow %>" value="<%= values.due_date || '' %>" required><span class="helper-text">Clients will see this date in their email and upload page.</span></label>
+        <fieldset class="field wizard-radio-group">
+          <legend>When should sending start?</legend>
+          <label><input type="radio" name="start_mode" value="activate" <%= (values.start_mode || "activate")==="activate"?"checked":"" %>> As soon as I activate</label>
+          <label><input type="radio" name="start_mode" value="scheduled" <%= values.start_mode==="scheduled"?"checked":"" %>> On a specific date</label>
+          <input name="start_date" type="date" min="<%= tomorrow %>" value="<%= values.start_date || '' %>" aria-label="Scheduled start date">
+          <span class="helper-text">You can review and save a draft before anything is sent.</span>
+        </fieldset>
+      </div>
+      <div class="wizard-footer"><span class="helper-text"><%= request ? "Your draft is saved as you move between steps." : "Saving these details creates a draft request." %></span><button class="btn" type="submit">Save and continue</button></div>
+    </form>
+  </section>
+<% } else if(step===2){ %>
+  <section class="card wizard-card" aria-labelledby="wizard-documents-title">
+    <div class="section-heading"><div><h2 id="wizard-documents-title">Step 2: Documents to collect</h2><p class="muted">Add the checklist clients will see on their secure upload page.</p></div></div>
+    <form method="post" action="/requests/<%= requestId %>/wizard/2" class="wizard-form" data-wizard-form>
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <div class="template-load-row">
+        <label class="field">Load a saved list
+          <select data-load-document-template>
+            <option value="">Choose a document list</option>
+            <% documentTemplates.forEach((template)=>{ %><option value="<%= template.id %>" data-items="<%= JSON.stringify(template.items) %>"><%= template.name %></option><% }) %>
+          </select>
+        </label>
+        <a class="text-small" href="/templates">Manage templates</a>
+      </div>
+      <div class="quick-add-documents">
+        <span class="helper-text">Quick add:</span>
+        <% ["Bank statement","Sales invoices","Purchase invoices","GSTR-2B","TDS certificate","PAN card","GST certificate","Aadhaar","Previous return acknowledgement","Signed authorization letter","Salary slips","Form 16"].forEach((name)=>{ %><button class="chip-button" type="button" data-add-document="<%= name %>"><%= name %></button><% }) %>
+      </div>
+      <div class="wizard-document-list" data-document-list>
+        <% documentRows.forEach((item,index)=>{ %>
+          <fieldset class="wizard-document-row" data-document-row>
+            <legend>Document <span data-document-number><%= index+1 %></span></legend>
+            <label class="field">Name<input name="documents[<%= index %>][name]" data-document-field="name" value="<%= item.name || '' %>" maxlength="160" placeholder="e.g. Bank statement"></label>
+            <label class="field">Client help text<input name="documents[<%= index %>][description]" data-document-field="description" value="<%= item.description || '' %>" maxlength="500" placeholder="Which period or format should they upload?"></label>
+            <label class="field">Requirement<select name="documents[<%= index %>][required]" data-document-field="required"><option value="on" <%= item.required==="off"||item.required===0?"":"selected" %>>Required</option><option value="off" <%= item.required==="off"||item.required===0?"selected":"" %>>Optional</option></select></label>
+            <div class="document-row-actions">
+              <button class="btn btn-secondary btn-sm" type="button" data-document-move="up" aria-label="Move document up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button>
+              <button class="btn btn-secondary btn-sm" type="button" data-document-move="down" aria-label="Move document down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 10 6 6 6-6"/></svg></button>
+              <button class="btn btn-ghost btn-sm" type="button" data-remove-document>Remove</button>
+            </div>
+          </fieldset>
+        <% }) %>
+      </div>
+      <button class="btn btn-secondary" type="button" data-add-document-row>Add another document</button>
+      <div class="save-template-row">
+        <label class="field">Save this list as a template <span class="optional-label">Optional</span><input name="template_name" maxlength="120" placeholder="e.g. Quarterly GST checklist"></label>
+        <button class="btn btn-secondary" type="submit" name="intent" value="save-template">Save list as template</button>
+      </div>
+      <div class="wizard-footer"><button class="btn btn-secondary" type="submit" name="intent" value="back">Back</button><span class="helper-text">You can change this list later.</span><button class="btn" type="submit" name="intent" value="next">Save and continue</button></div>
+    </form>
+  </section>
+<% } else if(step===3){ %>
+  <section class="card wizard-card" aria-labelledby="wizard-clients-title">
+    <div class="section-heading"><div><h2 id="wizard-clients-title">Step 3: Choose clients</h2><p class="muted">Pick existing clients, add new ones, or paste a list.</p></div><span class="badge info" data-selected-client-count><%= selectedIds.length %> selected</span></div>
+    <form method="post" action="/requests/<%= requestId %>/wizard/3" class="wizard-form" data-wizard-form>
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <div class="client-picker-grid">
+        <section class="client-picker-panel">
+          <div class="section-heading section-heading--compact"><div><h3>Pick from my clients</h3></div><button class="btn btn-secondary btn-sm" type="button" data-select-all-clients>Select all</button></div>
+          <label class="field">Search your directory<input type="search" data-client-picker-search placeholder="Search name or email"></label>
+          <div class="client-picker-list">
+            <% clientOptions.forEach((client)=>{ %>
+              <label class="client-picker-row" data-client-picker-row data-search="<%= `${client.name} ${client.email} ${client.company||''}`.toLowerCase() %>">
+                <input type="checkbox" name="selected_client_ids" value="<%= client.id %>" <%= selectedIds.includes(String(client.id))?"checked":"" %>>
+                <span><strong><%= client.name %></strong><small><%= client.email %><% if(client.company){ %> · <%= client.company %><% } %></small></span>
+              </label>
+            <% }) %>
+            <% if(!clientOptions.length){ %><p class="helper-text">Your client directory is empty. Add someone in the panel beside this one.</p><% } %>
+          </div>
+        </section>
+        <section class="client-picker-panel">
+          <div class="section-heading section-heading--compact"><div><h3>Add new clients</h3></div></div>
+          <div class="wizard-new-client-list" data-new-client-list>
+            <% (typeof newClients!=="undefined"?newClients:[{name:"",email:"",phone:"",company:""}]).forEach((client,index)=>{ %>
+              <fieldset class="wizard-new-client-row" data-new-client-row>
+                <legend>New client <span data-new-client-number><%= index+1 %></span></legend>
+                <label class="field">Name<input name="new_clients[<%= index %>][name]" data-new-client-field="name" value="<%= client.name||'' %>" maxlength="160"></label>
+                <label class="field">Email<input name="new_clients[<%= index %>][email]" data-new-client-field="email" type="email" value="<%= client.email||'' %>" maxlength="254"></label>
+                <label class="field">Phone<input name="new_clients[<%= index %>][phone]" data-new-client-field="phone" value="<%= client.phone||'' %>" maxlength="80"></label>
+                <label class="field">Company<input name="new_clients[<%= index %>][company]" data-new-client-field="company" value="<%= client.company||'' %>" maxlength="160"></label>
+                <button class="btn btn-ghost btn-sm" type="button" data-remove-client-row>Remove</button>
+              </fieldset>
+            <% }) %>
+          </div>
+          <button class="btn btn-secondary btn-sm" type="button" data-add-client-row>Add another client</button>
+          <label class="field">Paste a list <span class="helper-text">One client per line: Name, email, company — or Name &lt;email&gt;.</span><textarea name="bulk_text" rows="3" maxlength="50000" placeholder="Maya Patel, maya@example.com, Patel &amp; Co."><%= typeof bulkText!=="undefined"?bulkText:"" %></textarea></label>
+          <label class="field">Paste format<select name="bulk_format"><option value="paste">Name and email</option><option value="csv">CSV columns</option></select></label>
+        </section>
+      </div>
+      <div class="selected-client-chips" data-selected-client-chips aria-live="polite"></div>
+      <div class="wizard-footer"><button class="btn btn-secondary" type="submit" name="intent" value="back">Back</button><span class="helper-text">You can remove a client before activating.</span><button class="btn" type="submit" name="intent" value="next">Save and continue</button></div>
+    </form>
+  </section>
+<% } else if(step===4){ %>
+  <section class="card wizard-card" aria-labelledby="wizard-email-title" data-schedule-due-date="<%= request.due_date %>" data-schedule-start-date="<%= request.start_mode==='scheduled'&&request.start_date?request.start_date:today %>" data-sim-today="<%= today %>">
+    <div class="section-heading"><div><h2 id="wizard-email-title">Step 4: Emails and reminders</h2><p class="muted">Write the first email, then decide when follow-ups should go out.</p></div></div>
+    <% if(typeof test!=="undefined"&&test==="sent"){ %><div class="form-alert form-alert--success" role="status">Test email added to your Outbox.</div><% } %>
+    <form method="post" action="/requests/<%= requestId %>/wizard/4" class="wizard-form email-schedule-form" data-wizard-form>
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <section class="email-editor-section">
+        <div class="section-heading section-heading--compact"><div><h3>First email</h3><p class="muted">Sent to each selected client when you activate the request.</p></div><span class="badge info">Includes upload link</span></div>
+        <div class="email-template-controls">
+          <label class="field">Load a template<select data-email-template>
+            <option value="">Choose an email template</option>
+            <% emailTemplates.forEach((template)=>{ %><option value="<%= template.id %>" data-subject="<%= template.subject %>" data-body="<%= template.body %>"><%= template.name %> · <%= template.kind.replaceAll("_"," ") %></option><% }) %>
+          </select></label>
+          <label class="field">Tone<select data-message-tone><option value="friendly">Friendly</option><option value="professional">Professional</option><option value="firm">Firm</option></select></label>
+        </div>
+        <label class="field">Subject<input name="initial_subject" data-preview-subject-field value="<%= initialValues.subject || '' %>" maxlength="300" required></label>
+        <div class="placeholder-guide"><span class="helper-text">Insert a placeholder:</span><% ["{{client_name}}","{{firm_name}}","{{due_date}}","{{days_left}}","{{missing_list}}","{{upload_link}}"].forEach((value)=>{ %><button type="button" class="placeholder-chip" data-insert-placeholder="<%= value %>"><%= value %></button><% }) %></div>
+        <label class="field">Message<textarea name="initial_body" data-preview-body-field rows="7" maxlength="10000" required><%= initialValues.body || '' %></textarea><span class="helper-text">The upload link and requested documents are added using the placeholders.</span></label>
+        <div class="message-actions">
+          <label class="field">Preview for<select data-preview-client><% clients.forEach((client)=>{ %><option value="<%= client.id %>"><%= client.name %> · <%= client.email %></option><% }) %></select></label>
+          <button class="btn btn-secondary" type="button" data-preview-email>Preview email</button>
+          <button class="btn btn-secondary" type="submit" formaction="/requests/<%= requestId %>/test-email">Send test email to me</button>
+        </div>
+      </section>
+
+      <section class="email-editor-section">
+        <div class="section-heading section-heading--compact"><div><h3>Reminder schedule</h3><p class="muted">Steps are relative to the due date or activation date.</p></div></div>
+        <div class="schedule-presets" aria-label="Reminder schedule presets">
+          <button type="button" class="btn btn-secondary btn-sm" data-schedule-preset="gentle">Gentle</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-schedule-preset="standard">Standard</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-schedule-preset="persistent">Persistent</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-schedule-preset="custom">Custom</button>
+          <span class="helper-text">Presets replace the reminder steps below; your first email stays unchanged.</span>
+        </div>
+        <div class="wizard-schedule-list" data-schedule-list>
+          <% reminderRows.forEach((item,index)=>{ const anchor=item.anchor||"due_date"; const offset=item.offset??item.offset_days_from_due??-7; const fireDate=item.fireDate||calculateFireDate(request.due_date,activationBase,anchor,Number(offset)); %>
+            <article class="wizard-schedule-row" data-schedule-row>
+              <div class="wizard-schedule-title"><strong>Reminder step <span data-step-number><%= index+1 %></span></strong><button class="btn btn-ghost btn-sm" type="button" data-remove-step>Remove</button></div>
+              <div class="wizard-schedule-grid">
+                <label class="field">Type<select name="steps[<%= index %>][kind]" data-step-field="kind"><option value="reminder" <%= item.kind==="reminder"?"selected":"" %>>Reminder</option><option value="final_notice" <%= item.kind==="final_notice"?"selected":"" %>>Final notice</option><option value="escalate_to_firm" <%= item.kind==="escalate_to_firm"?"selected":"" %>>Escalate to me</option></select></label>
+                <label class="field">Timing anchor<select name="steps[<%= index %>][anchor]" data-step-field="anchor" data-step-anchor><option value="due_date" <%= anchor==="due_date"?"selected":"" %>>Due date</option><option value="activation" <%= anchor==="activation"?"selected":"" %>>Activation</option></select></label>
+                <label class="field">Days from anchor<input type="number" min="-365" max="365" name="steps[<%= index %>][offset]" data-step-field="offset" value="<%= offset %>" data-step-offset required><span class="helper-text" data-timing-copy>Use a negative number for days before the anchor.</span></label>
+                <label class="field">Repeat every <span class="optional-label">Optional</span><span class="repeat-field"><input type="number" min="1" max="365" name="steps[<%= index %>][repeat_every_days]" data-step-field="repeat_every_days" value="<%= item.repeat_every_days || '' %>" placeholder="No repeat"><span>days</span></span></label>
+                <label class="field">Subject<input name="steps[<%= index %>][subject]" data-step-field="subject" value="<%= item.subject || '' %>" required maxlength="300"></label>
+                <label class="field">Status<select name="steps[<%= index %>][enabled]" data-step-field="enabled"><option value="on" <%= item.enabled===0||item.enabled==="off"?"":"selected" %>>Enabled</option><option value="off" <%= item.enabled===0||item.enabled==="off"?"selected":"" %>>Disabled</option></select></label>
+              </div>
+              <div class="schedule-fire-summary"><span>Fires on <time data-step-fire-date="<%= fireDate || '' %>"><%= fireDate ? formatDate(fireDate) : "after activation date is set" %></time></span><span class="schedule-warning" data-step-warning></span></div>
+              <label class="field">Email message<textarea name="steps[<%= index %>][body]" data-step-field="body" rows="5" required maxlength="10000"><%= item.body || '' %></textarea></label>
+            </article>
+          <% }) %>
+        </div>
+        <button class="btn btn-secondary" type="button" data-add-schedule-step>Add reminder</button>
+      </section>
+
+      <section class="email-editor-section">
+        <div class="section-heading section-heading--compact"><div><h3>Escalation recipients</h3><p class="muted">They receive a digest when a scheduled escalation step runs.</p></div></div>
+        <label class="field">Email addresses<input name="escalation_emails" type="text" value="<%= typeof formEscalationEmails!=='undefined'?formEscalationEmails:(request.escalation_emails||firm.reply_to_email||'') %>" placeholder="you@firm.com, manager@firm.com"><span class="helper-text">Separate multiple addresses with commas. Defaults to your firm reply-to email.</span></label>
+      </section>
+      <div class="wizard-footer"><button class="btn btn-secondary" type="submit" name="intent" value="back">Back</button><a class="text-small" href="/templates">Manage templates</a><button class="btn" type="submit" name="intent" value="next">Save and review</button></div>
+    </form>
+  </section>
+<% } else { %>
+  <section class="card wizard-review" aria-labelledby="wizard-review-title">
+    <div class="section-heading"><div><h2 id="wizard-review-title">Step 5: Review and activate</h2><p class="muted">Check the collection setup before clients receive anything.</p></div></div>
+    <% if(wizardErrors.length){ %><div class="form-alert" role="alert"><ul><% wizardErrors.forEach((message)=>{ %><li><%= message %></li><% }) %></ul></div><% } %>
+    <div class="wizard-review-summary">
+      <div><span>Request</span><strong><%= request.title %></strong><small>Due <%= formatDate(request.due_date) %></small></div>
+      <div><span>Documents</span><strong><%= documents.length %></strong></div>
+      <div><span>Clients</span><strong><%= clients.length %></strong></div>
+      <div><span>Emails</span><strong><%= schedule.length + 1 %></strong><small>including the first email</small></div>
+    </div>
+    <div class="wizard-review-columns">
+      <section><h3>Reminder dates</h3>
+        <ol class="review-timeline">
+          <li><span class="badge info">First email</span><strong><%= initialEmail.subject || "No subject" %></strong><small><%= request.start_mode==="scheduled"&&request.start_date?`Starts ${formatDate(request.start_date)}`:"Sent on activation" %></small></li>
+          <% schedule.forEach((item)=>{ const fireDate=calculateFireDate(request.due_date,activationBase,item.anchor||"due_date",Number(item.offset_days_from_due)); %><li><span class="badge <%= item.kind==="escalate_to_firm"?"danger":item.kind==="final_notice"?"warning":"info" %>"><%= item.kind.replaceAll("_"," ") %></span><strong><%= item.subject %></strong><small><%= fireDate?formatDate(fireDate):"After activation" %><% if(item.repeat_every_days){ %> · Repeats every <%= item.repeat_every_days %> days<% } %></small></li><% }) %>
+        </ol>
+      </section>
+      <section><h3>Ready to activate?</h3>
+        <ul class="wizard-checklist"><% readiness.checks.forEach((check)=>{ %><li class="<%= check.complete?'is-complete':'is-missing' %>"><span aria-hidden="true"><%= check.complete?'✓':'!' %></span><%= check.label %></li><% }) %></ul>
+        <% if(invalidPlaceholders.length){ %><p class="error-text">Unknown placeholders: <%= invalidPlaceholders.join(", ") %></p><% } %>
+        <p class="helper-text">Your first email includes a unique upload link and the requested document list for each client.</p>
+      </section>
+    </div>
+    <form method="post" action="/requests/<%= request.id %>/wizard/5" class="wizard-review-actions" data-wizard-form>
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <a class="btn btn-secondary" href="/requests/new?request_id=<%= request.id %>&step=4">Back to emails</a>
+      <button class="btn btn-secondary" type="submit" name="intent" value="draft">Save as draft</button>
+      <button class="btn" type="submit" name="intent" value="activate" <%= readiness.ready?"":"disabled" %>>Activate and start chasing</button>
+    </form>
+  </section>
+<% } %>
+
+<dialog id="wizard-email-preview" aria-labelledby="wizard-preview-title">
+  <div class="dialog-content">
+    <div class="dialog-heading"><div><h2 id="wizard-preview-title">Email preview</h2><p class="muted">A sample rendered for the selected client.</p></div><button class="btn btn-ghost btn-icon" type="button" aria-label="Close preview" data-close-dialog>×</button></div>
+    <div class="email-preview"><p><span>To</span><strong data-wizard-preview-to></strong></p><p><span>Subject</span><strong data-wizard-preview-subject></strong></p><hr><pre data-wizard-preview-body></pre></div>
+    <div class="dialog-actions"><button class="btn btn-secondary" type="button" data-close-dialog>Close</button></div>
+  </div>
+</dialog>
+<template id="wizard-document-template"><fieldset class="wizard-document-row" data-document-row><legend>Document <span data-document-number></span></legend><label class="field">Name<input data-document-field="name" maxlength="160" placeholder="e.g. Bank statement"></label><label class="field">Client help text<input data-document-field="description" maxlength="500" placeholder="Which period or format should they upload?"></label><label class="field">Requirement<select data-document-field="required"><option value="on">Required</option><option value="off">Optional</option></select></label><div class="document-row-actions"><button class="btn btn-secondary btn-sm" type="button" data-document-move="up" aria-label="Move document up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button><button class="btn btn-secondary btn-sm" type="button" data-document-move="down" aria-label="Move document down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 10 6 6 6-6"/></svg></button><button class="btn btn-ghost btn-sm" type="button" data-remove-document>Remove</button></div></fieldset></template>
+<template id="wizard-client-template"><fieldset class="wizard-new-client-row" data-new-client-row><legend>New client <span data-new-client-number></span></legend><label class="field">Name<input data-new-client-field="name" maxlength="160"></label><label class="field">Email<input data-new-client-field="email" type="email" maxlength="254"></label><label class="field">Phone<input data-new-client-field="phone" maxlength="80"></label><label class="field">Company<input data-new-client-field="company" maxlength="160"></label><button class="btn btn-ghost btn-sm" type="button" data-remove-client-row>Remove</button></fieldset></template>
+<template id="wizard-step-template"><article class="wizard-schedule-row" data-schedule-row><div class="wizard-schedule-title"><strong>Reminder step <span data-step-number></span></strong><button class="btn btn-ghost btn-sm" type="button" data-remove-step>Remove</button></div><div class="wizard-schedule-grid"><label class="field">Type<select data-step-field="kind"><option value="reminder">Reminder</option><option value="final_notice">Final notice</option><option value="escalate_to_firm">Escalate to me</option></select></label><label class="field">Timing anchor<select data-step-field="anchor" data-step-anchor><option value="due_date">Due date</option><option value="activation">Activation</option></select></label><label class="field">Days from anchor<input type="number" min="-365" max="365" data-step-field="offset" data-step-offset value="-7" required><span class="helper-text" data-timing-copy>Use a negative number for days before the anchor.</span></label><label class="field">Repeat every <span class="optional-label">Optional</span><span class="repeat-field"><input type="number" min="1" max="365" data-step-field="repeat_every_days" placeholder="No repeat"><span>days</span></span></label><label class="field">Subject<input data-step-field="subject" required maxlength="300"></label><label class="field">Status<select data-step-field="enabled"><option value="on">Enabled</option><option value="off">Disabled</option></select></label></div><div class="schedule-fire-summary"><span>Fires on <time data-step-fire-date></time></span><span class="schedule-warning" data-step-warning></span></div><label class="field">Email message<textarea data-step-field="body" rows="5" required maxlength="10000"></textarea></label></article></template>
+<%- include('partials/footer') %>

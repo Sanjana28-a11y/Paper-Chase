@@ -1,0 +1,44 @@
+<%- include('partials/header', {pageTitle: 'MCP connection | Paperchase'}) %>
+<header class="page-heading">
+  <div><h1>MCP connection</h1><p>Connect Claude to create collection requests and check progress.</p></div>
+</header>
+<section class="mcp-layout">
+  <div class="card mcp-setup-card">
+    <div class="section-heading section-heading--compact">
+      <div><h2>Connect Paperchase to Claude</h2></div>
+      <span class="badge info">MCP</span>
+    </div>
+    <ol class="setup-steps">
+      <li><span>1</span><div><strong>Copy this connection URL</strong><p>Use your public HTTPS address when connecting a hosted Claude account.</p></div></li>
+      <li><span>2</span><div><strong>Open Claude settings</strong><p>Go to <b>Settings → Connectors</b>.</p></div></li>
+      <li><span>3</span><div><strong>Add a custom connector</strong><p>Choose the option to add a connector by URL.</p></div></li>
+      <li><span>4</span><div><strong>Paste and test</strong><p>Save the URL, then ask Claude to list your requests.</p></div></li>
+    </ol>
+    <label class="field" for="mcp-url">Your MCP connector URL</label>
+    <div class="copyrow connection-url-row">
+      <input id="mcp-url" class="url-input" value="<%= baseUrl %>/mcp/<%= firm.mcp_token %>" readonly aria-describedby="mcp-url-help">
+      <button class="btn" type="button" data-copy="<%= baseUrl %>/mcp/<%= firm.mcp_token %>" data-copy-message="MCP URL copied">Copy URL</button>
+    </div>
+    <p id="mcp-url-help" class="helper-text">This URL contains a private firm token. Do not share it publicly.</p>
+    <form id="mcp-regenerate-form" method="post" action="/mcp-info/regenerate" class="regenerate-form">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <button class="btn btn-danger btn-sm" type="button" data-confirm-form="#mcp-regenerate-form" data-confirm-dialog="#regenerate-dialog">Regenerate token</button>
+      <span class="helper-text">The current Claude connection stops working after regeneration.</span>
+    </form>
+  </div>
+  <aside class="card prompt-card">
+    <h2>Try these prompts</h2>
+    <div class="prompt-example"><p>Create a draft request to collect GST Q3 documents from these clients: [names and email addresses]. Due date: [date]. Documents: [list]. Add friendly reminders and an escalation on the due date.</p><button class="btn btn-ghost btn-sm" type="button" data-copy="Create a draft request to collect GST Q3 documents from these clients: [names and email addresses]. Due date: [date]. Documents: [list]. Add friendly reminders and an escalation on the due date." data-copy-message="Prompt copied">Copy prompt</button></div>
+    <div class="prompt-example"><p>Show me the status of request [ID], including which documents each client has not submitted yet.</p><button class="btn btn-ghost btn-sm" type="button" data-copy="Show me the status of request [ID], including which documents each client has not submitted yet." data-copy-message="Prompt copied">Copy prompt</button></div>
+    <div class="prompt-example"><p>Send a friendly reminder to clients with missing required documents for request [ID].</p><button class="btn btn-ghost btn-sm" type="button" data-copy="Send a friendly reminder to clients with missing required documents for request [ID]." data-copy-message="Prompt copied">Copy prompt</button></div>
+    <div class="info-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p>Claude creates requests as drafts by default. Review the request and its reminder messages in Paperchase before activating it.</p></div>
+  </aside>
+</section>
+<dialog id="regenerate-dialog" aria-labelledby="regenerate-title">
+  <div class="dialog-content">
+    <div class="dialog-heading"><div><h2 id="regenerate-title">Regenerate connector token?</h2></div><button class="btn btn-ghost btn-icon" type="button" aria-label="Close confirmation" data-close-dialog><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <p>The existing MCP URL will stop working. You’ll need to update the connector in Claude with the new URL.</p>
+    <div class="dialog-actions"><button class="btn btn-secondary" type="button" data-close-dialog>Keep current token</button><button class="btn btn-danger" type="button" data-confirm-submit>Regenerate token</button></div>
+  </div>
+</dialog>
+<%- include('partials/footer') %>

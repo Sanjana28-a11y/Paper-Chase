@@ -1,0 +1,110 @@
+<%- include('partials/header', {pageTitle: 'Requests | Paperchase'}) %>
+<header class="page-heading">
+  <div>
+    <h1>Requests</h1>
+    <p>Collections created by Claude or by your team.</p>
+  </div>
+    <div class="page-heading-actions">
+      <a class="btn" href="/requests/new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New request</a>
+      <a class="btn btn-secondary connect-claude" href="/mcp-info">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h8a4 4 0 0 1 0 8h-1"/><path d="m8 17-4-4 4-4"/></svg>
+        Connect Claude
+      </a>
+    </div>
+</header>
+
+<nav class="request-status-tabs" aria-label="Filter requests by status">
+  <% for(const item of [{key:"all",label:"All"},{key:"draft",label:"Draft"},{key:"active",label:"Active"},{key:"completed",label:"Completed"},{key:"cancelled",label:"Cancelled"}]){ %>
+    <a href="<%= requestUrl(1,item.key) %>" <% if(status===item.key){ %>aria-current="page"<% } %>><%= item.label %><span><%= requestPage.counts[item.key] %></span></a>
+  <% } %>
+</nav>
+
+<form class="requests-toolbar" method="get" action="/requests">
+  <input type="hidden" name="status" value="<%= status %>">
+  <label class="field requests-search">Search by title
+    <input type="search" name="search" value="<%= search %>" placeholder="Search requests" maxlength="120">
+  </label>
+  <label class="field requests-sort">Sort by
+    <select name="sort">
+      <option value="due_date" <%= sort==="due_date"?"selected":"" %>>Due date</option>
+      <option value="recently_created" <%= sort==="recently_created"?"selected":"" %>>Recently created</option>
+      <option value="progress" <%= sort==="progress"?"selected":"" %>>Progress</option>
+    </select>
+  </label>
+  <button class="btn btn-secondary" type="submit">Apply</button>
+  <p class="requests-result-count"><strong><%= requestPage.total %></strong> <%= requestPage.total===1?"request":"requests" %></p>
+</form>
+
+<% if(!requestPage.items.length){ %>
+  <section class="empty-state requests-empty">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4M9 12h6M9 16h4"/></svg>
+    <h2><%= requestPage.counts.all===0?"No requests yet":"No matching requests" %></h2>
+    <p><%= requestPage.counts.all===0?"Create a request here or connect Claude to create one.":"Try changing the status, search, or sort filters." %></p>
+    <% if(requestPage.counts.all===0){ %><div class="requests-example-prompt">
+      <code>Collect GST documents from my clients before the 20th</code>
+      <button class="btn btn-secondary btn-sm" type="button" data-copy="Collect GST documents from my clients before the 20th" data-copy-message="Example prompt copied">Copy prompt</button>
+    </div><% } %>
+    <% if(requestPage.counts.all===0){ %><a class="btn" href="/requests/new">Create a request</a><a class="btn btn-secondary" href="/mcp-info">Connect Claude</a><% } %>
+  </section>
+<% } else { %>
+  <div class="table-wrap requests-table-wrap">
+    <table class="data-table requests-table">
+      <thead>
+        <tr><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Due date</th><th scope="col">Progress</th><th scope="col">Missing</th><th scope="col">Escalated</th><th scope="col">Created</th><th scope="col" class="table-actions">Actions</th></tr>
+      </thead>
+      <tbody>
+        <% requestPage.items.forEach(item=>{ const attention=item.status==="active"&&(item.escalated_clients>0||item.overdue_clients>0); const dueText=item.dueDays<0?`${Math.abs(item.dueDays)} ${Math.abs(item.dueDays)===1?"day":"days"} overdue`:item.dueDays===0?"Due today":item.dueDays<=3?`Due in ${item.dueDays} ${item.dueDays===1?"day":"days"}`:`${item.dueDays} days left`; %>
+          <tr class="request-list-row" data-row-link="/requests/<%= item.id %>" tabindex="0" aria-label="View <%= item.title %>">
+            <td>
+              <a class="request-list-title" href="/requests/<%= item.id %>"><strong><%= item.title %></strong></a>
+              <% if(item.description){ %><span class="table-subtext"><%= item.description %></span><% } %>
+              <% if(item.status==="draft"){ %><span class="badge info request-review-chip">Awaiting review</span><% } %>
+            </td>
+            <td>
+              <% if(attention){ %><span class="badge <%= item.overdue_clients>0?"danger":"warning" %>">Needs attention</span>
+              <% } else { %><span class="badge <%= item.status==="completed"?"complete":item.status %>"><%= item.status %></span><% } %>
+            </td>
+            <td><time datetime="<%= item.due_date %>"><%= formatDate(item.due_date) %></time><span class="table-subtext"><span class="badge <%= item.dueDays<0?"danger":item.dueDays<=3?"warning":"neutral" %>"><%= dueText %></span></span></td>
+            <td><span class="client-progress-count"><%= item.complete_clients %>/<%= item.total_clients %></span><div class="mini-progress"><span data-progress="<%= item.percent_complete %>"></span></div></td>
+            <td><%= item.missing_clients %></td>
+            <td><%= item.escalated_clients %></td>
+            <td><time datetime="<%= item.created_at %>" title="<%= formatDateTime(item.created_at) %>"><%= formatDate(item.created_at) %></time></td>
+            <td class="table-actions">
+              <% if(item.status==="draft"){ %><a class="btn btn-sm request-review-button" href="/requests/<%= item.id %>">Review</a><% } %>
+              <details class="action-menu request-row-menu">
+                <summary class="btn btn-secondary btn-icon" aria-label="Actions for <%= item.title %>">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+                </summary>
+                <div class="action-menu-panel">
+                  <a class="menu-item" href="/requests/<%= item.id %>">View</a>
+                  <% if(item.status==="active"){ %><button class="menu-item" type="button" disabled title="Pausing requests is not supported by the existing request statuses">Pause</button><% } %>
+                  <% if(item.status==="active"||item.status==="draft"){ %>
+                    <form method="post" action="/requests/<%= item.id %>/status">
+                      <input type="hidden" name="csrf" value="<%= csrf %>">
+                      <input type="hidden" name="status" value="cancelled">
+                      <button class="menu-danger" type="submit">Cancel</button>
+                    </form>
+                  <% } %>
+                </div>
+              </details>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% if(requestPage.totalPages>1){ %>
+    <nav class="pager pager--numbered requests-pager" aria-label="Pagination">
+      <% if(requestPage.page>1){ %>
+        <a class="pager-button" href="<%= requestUrl(1) %>" aria-label="First page">First</a>
+        <a class="pager-button" href="<%= requestUrl(requestPage.page-1) %>" aria-label="Previous page">Previous</a>
+      <% } else { %><span class="pager-button is-disabled" aria-disabled="true">First</span><span class="pager-button is-disabled" aria-disabled="true">Previous</span><% } %>
+      <% let previousPage=0; pageNumbers.forEach(number=>{ if(number-previousPage>1){ %><span class="pager-ellipsis" aria-hidden="true">…</span><% } if(number===requestPage.page){ %><span class="pager-button is-current" aria-current="page"><%= number %></span><% } else { %><a class="pager-button" href="<%= requestUrl(number) %>" aria-label="Page <%= number %>"><%= number %></a><% } previousPage=number; }); %>
+      <% if(requestPage.page<requestPage.totalPages){ %>
+        <a class="pager-button" href="<%= requestUrl(requestPage.page+1) %>" aria-label="Next page">Next</a>
+        <a class="pager-button" href="<%= requestUrl(requestPage.totalPages) %>" aria-label="Last page">Last</a>
+      <% } else { %><span class="pager-button is-disabled" aria-disabled="true">Next</span><span class="pager-button is-disabled" aria-disabled="true">Last</span><% } %>
+    </nav>
+  <% } %>
+<% } %>
+<%- include('partials/footer') %>

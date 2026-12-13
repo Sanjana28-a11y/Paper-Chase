@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title><%= typeof pageTitle !== "undefined" ? pageTitle : "Paperchase" %></title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="app-body">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="Primary navigation">
+      <a class="brand" href="/" aria-label="Paperchase home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4M9 12h6M9 16h6"/></svg>
+        <span>Paperchase</span>
+      </a>
+      <nav class="nav" aria-label="Main menu">
+        <a href="/" data-nav="dashboard" <% if(path==="/"){ %>aria-current="page"<% } %>>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.5"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+          <span>Dashboard</span>
+        </a>
+        <a href="/requests" data-nav="requests" <% if(path.startsWith("/requests")){ %>aria-current="page"<% } %>>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4M9 12h6M9 16h6"/></svg>
+          <span>Requests</span>
+        </a>
+        <a href="/clients" data-nav="clients">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.5a3 3 0 0 1 0 5.8M17 14a5 5 0 0 1 4.5 5"/></svg>
+          <span>Clients</span>
+        </a>
+        <a href="/templates" data-nav="templates">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg>
+          <span>Email templates</span>
+        </a>
+        <a href="/outbox" data-nav="outbox">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4z"/><path d="m4.5 6 7.5 6 7.5-6"/></svg>
+          <span>Outbox</span>
+        </a>
+        <a href="/mcp-info" data-nav="mcp">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="3"/><circle cx="17" cy="6" r="3"/><circle cx="17" cy="18" r="3"/><path d="m9.7 10.5 4.6-3M9.7 13.5l4.6 3"/></svg>
+          <span>MCP connection</span>
+        </a>
+        <a href="/settings" data-nav="settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1.1.9-1.6 2.8-1.4-.5a7.8 7.8 0 0 1-1.6.9l-.2 1.5h-3.2l-.2-1.5a7.8 7.8 0 0 1-1.6-.9l-1.4.5-1.6-2.8 1.1-.9a7.7 7.7 0 0 1 0-1.9l-1.1-.9 1.6-2.8 1.4.5a7.8 7.8 0 0 1 1.6-.9l.2-1.5h3.2l.2 1.5a7.8 7.8 0 0 1 1.6.9l1.4-.5 1.6 2.8-1.1.9a7.7 7.7 0 0 1-.1 1.8Z"/></svg>
+          <span>Settings</span>
+        </a>
+      </nav>
+      <div class="sidebar-account">
+        <div class="sidebar-firm" title="<%= firm.name %>"><span class="account-avatar" aria-hidden="true"><%= firm.name.slice(0,1).toUpperCase() %></span><span class="account-copy"><strong><%= firm.name %></strong><small class="user-email"><%= user.email %></small></span></div>
+        <a class="logout-link" href="/logout">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10"/><path d="M14 16l4-4-4-4M18 12H9"/></svg><span>Log out</span>
+        </a>
+      </div>
+    </aside>
+    <button class="sidebar-backdrop" type="button" aria-label="Close navigation" tabindex="-1"></button>
+    <div class="app-main">
+      <header class="mobile-topbar">
+        <a class="mobile-brand" href="/">Paperchase</a>
+        <button class="mobile-nav-toggle btn btn-secondary btn-icon" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="app-sidebar" data-nav-toggle>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+      </header>
+      <% if(clockOffset) { %>
+        <div class="sim-date-banner" role="status">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>
+          <span><strong>Demo mode:</strong> simulated date <%= simDateLabel %> (+<%= clockOffset %> days)</span>
+          <form method="post" action="/settings/time-travel" class="sim-date-reset">
+            <input type="hidden" name="csrf" value="<%= csrf %>">
+            <button type="submit" class="btn btn-ghost btn-sm" name="delta" value="reset">Reset to today</button>
+          </form>
+        </div>
+      <% } %>
+      <main class="main" id="main-content">

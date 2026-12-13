@@ -1,0 +1,1 @@
+{"build":{"builder":"DOCKERFILE","dockerfilePath":"Dockerfile"},"deploy":{"startCommand":"node dist/server.js","healthcheckPath":"/health","healthcheckTimeout":100}}

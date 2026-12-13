@@ -1,0 +1,87 @@
+<%- include('partials/header', {pageTitle: pageTitle || 'Email templates | Paperchase'}) %>
+<header class="page-heading">
+  <div><h1>Email and document templates</h1><p>Reusable plain-text messages and checklists for your collection requests.</p></div>
+  <a class="btn btn-secondary" href="/requests/new">New request</a>
+</header>
+<% if(typeof error!=="undefined"){ %><div class="form-alert" role="alert">Check the template name, subject, body, and list items, then try again.</div><% } %>
+<% if(typeof saved!=="undefined"){ %><div class="form-alert form-alert--success" role="status">Template saved.</div><% } %>
+
+<div class="template-columns">
+  <section class="card" aria-labelledby="email-templates-title">
+    <div class="section-heading">
+      <div><h2 id="email-templates-title">Email templates</h2><p class="muted">Static wording with placeholders. No generated text.</p></div>
+      <button class="btn btn-sm" type="button" data-open-dialog="#new-email-template">New email template</button>
+    </div>
+    <% if(!emailTemplates.length){ %><div class="empty-state empty-state--compact"><h3>No email templates yet</h3><p>Create a reusable first email or reminder.</p></div><% } %>
+    <div class="template-list">
+      <% emailTemplates.forEach((template)=>{ %>
+        <details class="template-item" <%= editEmail&&editEmail.id===template.id?'open':'' %>>
+          <summary><span><strong><%= template.name %></strong><span class="badge neutral"><%= template.kind.replaceAll("_"," ") %></span></span><span class="text-small muted">Edit</span></summary>
+          <form method="post" action="/templates/email/save" class="template-edit-form">
+            <input type="hidden" name="csrf" value="<%= csrf %>"><input type="hidden" name="id" value="<%= template.id %>">
+            <label class="field">Template name<input name="name" value="<%= template.name %>" required maxlength="120"></label>
+            <label class="field">Kind<select name="kind" required><% emailKinds.forEach((kind)=>{ %><option value="<%= kind.value %>" <%= kind.value===template.kind?'selected':'' %>><%= kind.label %></option><% }) %></select></label>
+            <label class="field">Subject<input name="subject" value="<%= template.subject %>" required maxlength="300"></label>
+            <label class="field">Message<textarea name="body" rows="5" required maxlength="10000"><%= template.body %></textarea></label>
+            <div class="template-actions"><button class="btn btn-sm" type="submit">Save changes</button></div>
+          </form>
+          <div class="template-actions">
+            <form method="post" action="/templates/email/<%= template.id %>/duplicate"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="btn btn-secondary btn-sm" type="submit">Duplicate</button></form>
+            <form method="post" action="/templates/email/<%= template.id %>/delete"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="btn btn-ghost btn-sm" type="submit">Delete</button></form>
+          </div>
+        </details>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="document-templates-title">
+    <div class="section-heading">
+      <div><h2 id="document-templates-title">Document lists</h2><p class="muted">Start a request with a saved checklist.</p></div>
+      <button class="btn btn-sm" type="button" data-open-dialog="#new-document-template">New list</button>
+    </div>
+    <% if(!documentTemplates.length){ %><div class="empty-state empty-state--compact"><h3>No document lists yet</h3><p>Save a checklist to reuse it later.</p></div><% } %>
+    <div class="template-list">
+      <% documentTemplates.forEach((template)=>{ const items=JSON.parse(template.items_json); %>
+        <details class="template-item" <%= editDocuments&&editDocuments.id===template.id?'open':'' %>>
+          <summary><span><strong><%= template.name %></strong><span class="badge neutral"><%= items.length %> documents</span></span><span class="text-small muted">Edit</span></summary>
+          <form method="post" action="/templates/documents/save" class="template-edit-form">
+            <input type="hidden" name="csrf" value="<%= csrf %>"><input type="hidden" name="id" value="<%= template.id %>">
+            <label class="field">List name<input name="name" value="<%= template.name %>" required maxlength="120"></label>
+            <label class="field">Documents <span class="helper-text">One document name per line.</span><textarea name="items" rows="7" required><%= items.join("\n") %></textarea></label>
+            <div class="template-actions"><button class="btn btn-sm" type="submit">Save changes</button></div>
+          </form>
+          <div class="template-actions">
+            <form method="post" action="/templates/documents/<%= template.id %>/duplicate"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="btn btn-secondary btn-sm" type="submit">Duplicate</button></form>
+            <form method="post" action="/templates/documents/<%= template.id %>/delete"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="btn btn-ghost btn-sm" type="submit">Delete</button></form>
+          </div>
+        </details>
+      <% }) %>
+    </div>
+  </section>
+</div>
+
+<dialog id="new-email-template" aria-labelledby="new-email-template-title">
+  <div class="dialog-content">
+    <div class="dialog-heading"><div><h2 id="new-email-template-title">New email template</h2></div><button class="btn btn-ghost btn-icon" type="button" aria-label="Close dialog" data-close-dialog>×</button></div>
+    <form method="post" action="/templates/email/save">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <label class="field">Template name<input name="name" required maxlength="120"></label>
+      <label class="field">Kind<select name="kind" required><% emailKinds.forEach((kind)=>{ %><option value="<%= kind.value %>"><%= kind.label %></option><% }) %></select></label>
+      <label class="field">Subject<input name="subject" required maxlength="300"></label>
+      <label class="field">Message<textarea name="body" rows="5" required maxlength="10000"></textarea></label>
+      <div class="dialog-actions"><button class="btn btn-secondary" type="button" data-close-dialog>Cancel</button><button class="btn" type="submit">Save template</button></div>
+    </form>
+  </div>
+</dialog>
+<dialog id="new-document-template" aria-labelledby="new-document-template-title">
+  <div class="dialog-content">
+    <div class="dialog-heading"><div><h2 id="new-document-template-title">New document list</h2></div><button class="btn btn-ghost btn-icon" type="button" aria-label="Close dialog" data-close-dialog>×</button></div>
+    <form method="post" action="/templates/documents/save">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <label class="field">List name<input name="name" required maxlength="120"></label>
+      <label class="field">Documents <span class="helper-text">One document name per line.</span><textarea name="items" rows="7" required></textarea></label>
+      <div class="dialog-actions"><button class="btn btn-secondary" type="button" data-close-dialog>Cancel</button><button class="btn" type="submit">Save list</button></div>
+    </form>
+  </div>
+</dialog>
+<%- include('partials/footer') %>

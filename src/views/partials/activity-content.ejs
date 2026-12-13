@@ -1,0 +1,30 @@
+<div class="activity-content" id="activity-content">
+  <% if(!activityPage.items.length){ %>
+    <div class="empty-state empty-state--compact">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>
+      <p>No activity yet. Updates will appear here.</p>
+    </div>
+  <% } else { %>
+    <ol class="activity-feed">
+      <% activityPage.items.forEach(item=>{ %>
+        <li class="activity-item">
+          <span class="activity-icon activity-icon--<%= activityIcon(item) %>" aria-hidden="true">
+            <% if(activityIcon(item)==="upload"){ %><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+            <% } else if(activityIcon(item)==="mail"){ %><svg viewBox="0 0 24 24"><path d="M4 5.5h16v13H4z"/><path d="m4.5 6 7.5 6 7.5-6"/></svg>
+            <% } else if(activityIcon(item)==="alert"){ %><svg viewBox="0 0 24 24"><path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4M12 16h.01"/></svg>
+            <% } else if(activityIcon(item)==="person"){ %><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/></svg>
+            <% } else if(activityIcon(item)==="check"){ %><svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg>
+            <% } else if(activityIcon(item)==="clock"){ %><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>
+            <% } else { %><svg viewBox="0 0 24 24"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4M9 12h6"/></svg><% } %>
+          </span>
+          <div class="activity-copy">
+            <strong><%= activityLabel(item) %></strong>
+            <% if(item.request_title){ %><span class="activity-request"><%= item.request_title %></span><% } %>
+          </div>
+          <time class="relative-time" datetime="<%= item.created_at %>" title="<%= formatDateTime(item.created_at) %>"><%= relativeTime(item.created_at) %></time>
+        </li>
+      <% }) %>
+    </ol>
+  <% } %>
+  <%- include('pager',{activityPage,pagerMode,activityUrl,pageNumbers,viewAllUrl:typeof viewAllUrl==="undefined"?undefined:viewAllUrl,pagerPartialUrl:typeof pagerPartialUrl==="undefined"?undefined:pagerPartialUrl,pageParam:typeof pageParam==="undefined"?undefined:pageParam}) %>
+</div>

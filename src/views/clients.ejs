@@ -1,0 +1,185 @@
+<%- include('partials/header', {pageTitle: pageTitle || 'Clients | Paperchase'}) %>
+<header class="page-heading">
+  <div>
+    <h1>Clients</h1>
+    <p>Manage your client directory and reuse it across collection requests.</p>
+  </div>
+  <div class="page-heading-actions">
+    <button class="btn" type="button" data-open-dialog="#add-client-dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      Add client
+    </button>
+    <a class="btn btn-secondary" href="#import-clients">Import clients</a>
+  </div>
+</header>
+
+<% if(formError){ %>
+  <div class="form-alert" role="alert"><%= formError %><% if(duplicateClient && !duplicateClient.deleted_at){ %> <a href="/clients?edit=<%= duplicateClient.id %>">Edit the existing client</a><% } %></div>
+<% } %>
+<% if(typeof added!=="undefined"||typeof updated!=="undefined"||typeof archived!=="undefined"||typeof imported!=="undefined"){ %>
+  <div class="form-alert form-alert--success" role="status">
+    <% if(typeof imported!=="undefined"){ %><%= imported %> clients imported.<% } else if(typeof updated!=="undefined"){ %>Client details updated.<% } else if(typeof archived!=="undefined"){ %>Client archived. Existing request history and uploaded files are preserved.<% } else { %>Client added to your directory.<% } %>
+  </div>
+<% } %>
+
+<form class="requests-toolbar clients-toolbar" method="get" action="/clients">
+  <label class="field requests-search">Search clients
+    <input type="search" name="search" value="<%= search %>" placeholder="Name, company, or email" maxlength="120">
+  </label>
+  <label class="field requests-sort">Sort by
+    <select name="sort">
+      <option value="name" <%= sort==="name"?"selected":"" %>>Name</option>
+      <option value="company" <%= sort==="company"?"selected":"" %>>Company</option>
+      <option value="last_reminded" <%= sort==="last_reminded"?"selected":"" %>>Last reminded</option>
+    </select>
+  </label>
+  <button class="btn btn-secondary" type="submit">Apply</button>
+  <p class="requests-result-count"><strong><%= clientPage.total %></strong> <%= clientPage.total===1?"client":"clients" %></p>
+</form>
+
+<% if(!clientPage.items.length){ %>
+  <section class="empty-state">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.5a3 3 0 0 1 0 5.8M17 14a5 5 0 0 1 4.5 5"/></svg>
+    <h2><%= search ? "No clients match your search" : "No clients yet" %></h2>
+    <p>Add a client here once, then include them in any collection request.</p>
+    <button class="btn" type="button" data-open-dialog="#add-client-dialog">Add your first client</button>
+  </section>
+<% } else { %>
+  <div class="table-wrap">
+    <table class="data-table clients-table">
+      <thead><tr><th>Name</th><th>Company</th><th>Email</th><th>Phone</th><th>Active requests</th><th>Documents missing</th><th>Last reminded</th><th class="table-actions">Actions</th></tr></thead>
+      <tbody>
+      <% clientPage.items.forEach((client)=>{ %>
+        <tr>
+          <td><strong><%= client.name %></strong></td>
+          <td><%= client.company || "—" %></td>
+          <td><a href="mailto:<%= client.email %>"><%= client.email %></a></td>
+          <td><%= client.phone || "—" %></td>
+          <td><%= client.active_requests %></td>
+          <td><%= client.documents_missing %></td>
+          <td><% if(client.last_reminded){ %><time class="relative-time" datetime="<%= client.last_reminded %>" title="<%= formatDateTime(client.last_reminded) %>"><%= relativeTime(client.last_reminded) %></time><% } else { %><span class="muted">Never</span><% } %></td>
+          <td class="table-actions clients-row-actions">
+            <button class="btn btn-secondary btn-sm" type="button" data-client-edit
+              data-id="<%= client.id %>" data-name="<%= client.name %>" data-email="<%= client.email %>"
+              data-company="<%= client.company || '' %>" data-phone="<%= client.phone || '' %>" data-notes="<%= client.notes || '' %>">Edit</button>
+            <details class="action-menu">
+              <summary class="btn btn-secondary btn-icon" aria-label="More actions for <%= client.name %>">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+              </summary>
+              <div class="action-menu-panel">
+                <% if(activeRequests.length){ %>
+                  <form method="post" action="/clients/<%= client.id %>/add-to-request" class="menu-client-add-form">
+                    <input type="hidden" name="csrf" value="<%= csrf %>">
+                    <label class="field">Add to request
+                      <select name="request_id" required>
+                        <% activeRequests.forEach((request)=>{ %><option value="<%= request.id %>"><%= request.title %> (<%= request.status %>)</option><% }) %>
+                      </select>
+                    </label>
+                    <label class="field menu-send-first"><span>First email</span>
+                      <select name="send_first_email"><option value="no">Ask me later</option><option value="yes">Send now</option></select>
+                    </label>
+                    <button class="menu-item" type="submit">Add client</button>
+                  </form>
+                <% } else { %><span class="menu-item muted">Create a request before adding clients.</span><% } %>
+                <button class="menu-danger" type="button" data-client-archive data-id="<%= client.id %>" data-name="<%= client.name %>" data-active-requests="<%= client.active_requests %>">Archive client</button>
+              </div>
+            </details>
+          </td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <% if(clientPage.totalPages>1){ %>
+    <%- include('partials/pager',{activityPage:clientPage,pagerMode:'numbered',activityUrl:(page)=>`/clients?${new URLSearchParams({search,sort,page:String(page)}).toString()}`,pageNumbers:Array.from({length:clientPage.totalPages},(_,index)=>index+1)}) %>
+  <% } %>
+<% } %>
+
+<section class="card client-import-card" id="import-clients" aria-labelledby="import-clients-title">
+  <div class="section-heading">
+    <div><h2 id="import-clients-title">Import clients</h2><p class="muted">Preview and fix every row before adding it.</p></div>
+  </div>
+  <form method="post" action="/clients/import/preview" class="client-import-form">
+    <input type="hidden" name="csrf" value="<%= csrf %>">
+    <label class="field">Format
+      <select name="format"><option value="paste" <%= importFormat==="paste"?"selected":"" %>>Paste a list</option><option value="csv" <%= importFormat==="csv"?"selected":"" %>>CSV</option></select>
+      <span class="helper-text">Use “Name, email, company” or “Name &lt;email&gt;”. CSV columns: name, email, phone, company.</span>
+    </label>
+    <label class="field">Client list
+      <textarea name="source" rows="4" maxlength="500000" placeholder="Asha Rao, asha@example.com, Rao &amp; Co.&#10;Ben Shah &lt;ben@example.com&gt;"><%= importSource || "" %></textarea>
+    </label>
+    <label class="field client-csv-field">Choose a CSV file
+      <input type="file" accept=".csv,text/csv" data-client-csv>
+      <span class="helper-text">The file is read in your browser and shown in the preview before import.</span>
+    </label>
+    <% if(importError){ %><p class="error-text" role="alert"><%= importError %></p><% } %>
+    <button class="btn btn-secondary" type="submit">Preview import</button>
+  </form>
+  <% if(importRows){ %>
+    <div class="import-preview">
+      <h3>Import preview</h3>
+      <p class="helper-text"><%= importRows.filter((row)=>!row.error).length %> valid rows. Fix invalid rows or mark them to skip.</p>
+      <% if(importError){ %><p class="error-text" role="alert"><%= importError %></p><% } %>
+      <form method="post" action="/clients/import">
+        <input type="hidden" name="csrf" value="<%= csrf %>">
+        <div class="table-wrap">
+          <table class="data-table import-preview-table">
+            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Company</th><th>Issue / action</th></tr></thead>
+            <tbody><% importRows.forEach((row,index)=>{ %>
+              <tr class="<%= row.error?'import-row-error':'' %>">
+                <td><input name="rows[<%= index %>][name]" value="<%= row.name %>" aria-label="Row <%= row.rowNumber %> name"></td>
+                <td><input name="rows[<%= index %>][email]" type="email" value="<%= row.email %>" aria-label="Row <%= row.rowNumber %> email"></td>
+                <td><input name="rows[<%= index %>][phone]" value="<%= row.phone %>" aria-label="Row <%= row.rowNumber %> phone"></td>
+                <td><input name="rows[<%= index %>][company]" value="<%= row.company %>" aria-label="Row <%= row.rowNumber %> company"></td>
+                <td><% if(row.error){ %><span class="error-text"><%= row.error %></span><% } else { %><label class="skip-import-row"><input type="checkbox" name="rows[<%= index %>][skip]" value="yes"> Skip</label><% } %></td>
+              </tr>
+            <% }) %></tbody>
+          </table>
+        </div>
+        <button class="btn" type="submit">Import valid clients</button>
+      </form>
+    </div>
+  <% } %>
+</section>
+
+<dialog id="add-client-dialog" aria-labelledby="add-client-title">
+  <div class="dialog-content">
+    <div class="dialog-heading"><div><h2 id="add-client-title">Add a client</h2><p class="muted">This client will be available for future requests.</p></div><button class="btn btn-ghost btn-icon" type="button" aria-label="Close dialog" data-close-dialog>×</button></div>
+    <form method="post" action="/clients/new">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <label class="field">Name<input name="name" autocomplete="name" required maxlength="160" value="<%= formValues?.name || '' %>"></label>
+      <label class="field">Email<input name="email" type="email" autocomplete="email" required maxlength="254" value="<%= formValues?.email || '' %>"></label>
+      <label class="field">Phone<input name="phone" autocomplete="tel" maxlength="80"></label>
+      <label class="field">Company<input name="company" autocomplete="organization" maxlength="160"></label>
+      <label class="field">Notes <span class="optional-label">Optional, internal only</span><textarea name="notes" rows="3" maxlength="2000"></textarea></label>
+      <div class="dialog-actions"><button class="btn btn-secondary" type="button" data-close-dialog>Cancel</button><button class="btn" type="submit">Add client</button></div>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="edit-client-dialog" aria-labelledby="edit-client-title" data-open-on-load="<%= editClient?'true':'false' %>">
+  <div class="dialog-content">
+    <div class="dialog-heading"><div><h2 id="edit-client-title">Edit client</h2></div><button class="btn btn-ghost btn-icon" type="button" aria-label="Close dialog" data-close-dialog>×</button></div>
+    <form method="post" action="/clients/<%= editClient?.id || 0 %>/update" data-client-edit-form>
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <label class="field">Name<input name="name" required maxlength="160" data-client-field="name" value="<%= editClient?.name || '' %>"></label>
+      <label class="field">Email<input name="email" type="email" required maxlength="254" data-client-field="email" value="<%= editClient?.email || '' %>"></label>
+      <label class="field">Phone<input name="phone" maxlength="80" data-client-field="phone" value="<%= editClient?.phone || '' %>"></label>
+      <label class="field">Company<input name="company" maxlength="160" data-client-field="company" value="<%= editClient?.company || '' %>"></label>
+      <label class="field">Notes <span class="optional-label">Internal only</span><textarea name="notes" rows="3" maxlength="2000" data-client-field="notes"><%= editClient?.notes || '' %></textarea></label>
+      <div class="dialog-actions"><button class="btn btn-secondary" type="button" data-close-dialog>Cancel</button><button class="btn" type="submit">Save changes</button></div>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="archive-client-dialog" aria-labelledby="archive-client-title">
+  <div class="dialog-content">
+    <div class="dialog-heading"><div><h2 id="archive-client-title">Archive client?</h2></div><button class="btn btn-ghost btn-icon" type="button" aria-label="Close dialog" data-close-dialog>×</button></div>
+    <p data-archive-client-copy>Existing request history and uploaded files will be preserved.</p>
+    <form method="post" action="" data-archive-client-form>
+      <input type="hidden" name="csrf" value="<%= csrf %>"><input type="hidden" name="confirmed" value="yes">
+      <div class="dialog-actions"><button class="btn btn-secondary" type="button" data-close-dialog>Keep client</button><button class="btn btn-danger" type="submit">Archive client</button></div>
+    </form>
+  </div>
+</dialog>
+<%- include('partials/footer') %>

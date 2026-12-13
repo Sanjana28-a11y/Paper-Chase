@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef2ff">
+  <title>Sign in | Paperchase</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/app.js" defer></script>
+</head>
+<body class="login-page">
+  <main class="login-card" aria-labelledby="login-title">
+    <a class="login-brand" href="/" aria-label="Paperchase">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z"/><path d="M14 3.75v4h4M9 12h6M9 16h6"/></svg>
+      <span>Paperchase</span>
+    </a>
+    <h1 id="login-title">Welcome back</h1>
+    <p class="login-intro">Sign in to manage your document collections.</p>
+    <% if(error){ %>
+      <div class="form-alert" role="alert">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg>
+        <span>We couldn't sign you in. Check your email and password and try again.</span>
+      </div>
+    <% } %>
+    <form method="post" action="/login" class="login-form">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <label class="field" for="login-email">Email address
+        <input id="login-email" name="email" type="email" autocomplete="username" placeholder="you@firm.com" required>
+      </label>
+      <label class="field" for="login-password">Password
+        <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+      </label>
+      <button class="btn login-submit" type="submit">Sign in</button>
+    </form>
+    <aside class="demo-hint" id="demo-hint" aria-label="Demo login credentials">
+      <div class="demo-hint-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+      </div>
+      <div class="demo-hint-copy">
+        <strong>Demo account</strong>
+        <span>Email: <code>test@paperchase.dev</code></span>
+        <span>Password: <code>Test@12345</code></span>
+      </div>
+      <button class="btn btn-ghost btn-icon" type="button" aria-label="Dismiss demo credentials" data-dismiss="#demo-hint">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </aside>
+    <p class="login-footnote">Your clients can upload documents without signing in.</p>
+  </main>
+</body>
+</html>
